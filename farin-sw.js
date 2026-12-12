@@ -1,4 +1,4 @@
-const CACHE = 'farin-english-v119';   // Keep the Radio completion threshold out of the interface
+const CACHE = 'farin-english-v117';   // Website entry source in signup insights
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
