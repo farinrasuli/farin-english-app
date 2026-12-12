@@ -13169,11 +13169,13 @@ function renderDialogue(id){
 const FE_RADIO_EPISODES = [
   {"slug":"octopus","videoId":"jF1lgHUfGNA","minutes":12,"levels":["A1","A2"],"topics":["nature","science"],"replay":[319,515],"title":["Can an Octopus Recognize You?","Bir Ahtapot Seni Tanıyabilir mi?","اختاپوس می‌تونه تو رو بشناسه؟","¿Puede reconocerte un pulpo?"],"words":[["octopus","a sea animal with eight arms","ahtapot","اختاپوس","pulpo","An ___ has eight arms."],["aquarium","a place to see animals that live in water","akvaryum","آکواریوم","acuario","We saw sea animals at the ___."],["tank","a large container for water","su tankı","مخزن آب","tanque","The octopus lives in a ___ full of water."],["recognize","know someone or something from before","tanımak","شناختن","reconocer","I ___ her face. We met yesterday."],["float","stay on top of water","su üstünde kalmak","روی آب موندن","flotar","Does a cork ___ on water?"]]},
   {"slug":"alarm-clocks","videoId":"jsD4-VUww0c","minutes":10,"levels":["B1"],"topics":["history","business"],"goals":["career","everyday"],"replay":[219,407],"title":["The People Who Were Alarm Clocks","Çalar Saat Görevi Gören İnsanlar","آدم‌هایی که کار ساعت زنگ‌دار رو می‌کردن","Las personas que hacían de despertador"],"words":[["oversleep","sleep longer than you meant to","uyuyakalmak","خواب موندن","quedarse dormido","Set your alarm so you don’t ___."],["shift","a period of work","vardiya","شیفت کاری","turno","My morning ___ starts at six."],["reliable","you can trust it to do its job","güvenilir","قابل‌اعتماد","fiable","This clock is ___. It works every day."],["backup","a second plan if the first fails","yedek plan","نقشهٔ جایگزین","plan alternativo","If my alarm fails, my ___ is a call from my sister."],["pea","a small, round green seed you can eat","bezelye tanesi","دونهٔ نخودفرنگی","guisante","She shot a dried ___ at the window."]]},
+  {"slug":"recorded-voice","videoId":"teCRosARiro","minutes":8,"levels":["A2","B1"],"topics":["science","technology"],"goals":["everyday"],"replay":[],"watchOnly":true,"title":["Why Your Voice Sounds Different on a Recording","Sesin Kayıtta Neden Farklı Duyulur?","چرا صدات توی ضبط متفاوت به نظر می‌رسه؟","¿Por qué tu voz suena diferente en una grabación?"],"words":[["recording","sound that has been saved","kayıt","ضبط صدا","grabación","I listened to a ___ of my voice."],["vibration","a small, fast movement back and forth","titreşim","لرزش","vibración","I felt a ___ when my phone buzzed."],["familiar","easy to recognize because you know it","tanıdık","آشنا","familiar","That song sounds ___. I think I know it."],["bone","a hard part inside your body","kemik","استخوان","hueso","The jaw is a ___ in your head."],["different","not the same","farklı","متفاوت","diferente","My recorded voice sounds ___ from the voice I hear when I speak."]]},
+  {"slug":"faces","videoId":"AQ_z5Ox_thU","minutes":7,"levels":["A2","B1"],"topics":["science","art"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Do We See Faces in Ordinary Things?","Sıradan Şeylerde Neden Yüz Görürüz?","چرا توی چیزهای معمولی چهره می‌بینیم؟","¿Por qué vemos caras en objetos cotidianos?"],"words":[["face","the front of your head","yüz","چهره","cara","My nose is in the middle of my ___."],["ordinary","normal or everyday","sıradan","معمولی","cotidiano","It is an ___ mug I use every morning."],["arrangement","the way things are placed","düzen","چیدمان","disposición","Move the cups to change their ___."],["feature","a part or detail you notice","özellik","ویژگی","rasgo","One ___ of this mask is a very long nose."],["pareidolia","seeing a familiar pattern in something by chance","pareidoli","پاریدولیا","pareidolia","I see a face in the clouds. That is ___."]]},
 ];
 /* END FEschool Radio catalog */
-const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, 1, 2].map(pass => ({
+const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, ...ep.replay.map((_, i) => i + 1)].map(pass => ({
   id:'fe-radio-' + ep.slug + (pass ? '-replay-' + pass : ''),
-  episode:ep.slug, levels:ep.levels, topics:ep.topics, goals:ep.goals || [],
+  episode:ep.slug, levels:ep.levels, topics:ep.topics, goals:ep.goals || [], watchOnly:!!ep.watchOnly,
   kind:'youtube', channel:'FEschool Radio', videoId:ep.videoId, durationMin:ep.minutes,
   replay:pass, startAt:pass ? ep.replay[pass - 1] : 0,
   title:{en:ep.title[0], tr:ep.title[1], fa:ep.title[2], es:ep.title[3]},
@@ -13944,7 +13946,7 @@ function pickRoadmapRadio(profile, completed){
   }));
   const affinity = m => m.topics.filter(t=>topics.includes(t)).length * 3
     + Math.max(0, ...m.goals.map(g=>goals.includes(g) ? goals.length - goals.indexOf(g) : 0));
-  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && Number.isFinite(fit(m)))
+  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && !m.watchOnly && Number.isFinite(fit(m)))
     .sort((a,b)=>fit(a) - fit(b) || Number(watched.has(a.id)) - Number(watched.has(b.id)) || affinity(b) - affinity(a));
   const doneIds = new Set(completed.map(n=>n.refId));
   const heardHere = new Set(RADIO_LIBRARY.filter(m=>doneIds.has(m.id)).map(m=>m.episode));
@@ -19123,6 +19125,8 @@ function harbourWatch(p){
   const recommended = pickRoadmapRadio(p, []).find(m=>!m.replay);
   const videos = RADIO_LIBRARY.filter(m=>!m.replay && m !== recommended);
   if(recommended) videos.unshift(recommended);
+  const matchingWatchOnly = videos.filter(m=>m.watchOnly && m.levels.includes(p.level));
+  if(matchingWatchOnly.length) videos.splice(0, videos.length, ...matchingWatchOnly, ...videos.filter(m=>!matchingWatchOnly.includes(m)));
   return videos.map((m,i)=>`<button class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
     ${i === 0 ? `<img alt="" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${esc(m.videoId)}/hqdefault.jpg" onerror="this.hidden=true">` : ''}
     <span><small>FEschool Radio · ${esc(m.levels.join('–'))} · YouTube</small>
@@ -53367,13 +53371,14 @@ function mbFeatures(plan){
     CL('All learning goals','Bütün öğrenme hedefleri','همه‌ی هدف‌های یادگیری','Todos los objetivos de aprendizaje'),
     CL('Games, lessons, exercises and practice','Oyunlar, dersler, alıştırmalar ve pratik','بازی‌ها، درس‌ها، تمرین‌ها و پرکتیس','Juegos, lecciones, ejercicios y práctica'),
     CL('The first lesson of every premium course','Her premium kursun ilk dersi','درس اول همه‌ی دوره‌های ویژه','La primera lección de cada curso premium')];
-  const plus = [CL('Access to all premium courses','Bütün premium kurslara erişim','دسترسی به همه‌ی دوره‌های ویژه','Acceso a todos los cursos premium')]
+  const personalized = CL('Personalized practice and premium-course learning tracks','Sana özel pratik ve premium kurslarda öğrenme yolları','تمرین شخصی‌سازی‌شده و مسیرهای یادگیری دوره‌های ویژه','Práctica personalizada e itinerarios de aprendizaje de los cursos premium');
+  const plus = [CL('Access to all premium courses','Bütün premium kurslara erişim','دسترسی به همه‌ی دوره‌های ویژه','Acceso a todos los cursos premium'), personalized]
     .concat(mbClubsOn() ? [CL('1 free speaking club seat a month (Thursdays)','Ayda 1 ücretsiz konuşma kulübü yeri (perşembe)','ماهی ۱ جای رایگان در باشگاه مکالمه‌ی پنجشنبه','1 plaza gratis al mes en los clubs de conversación de los jueves')] : [])   // 2026-12-03
     .concat([CL('A full report of your progress','İlerlemenin tam karnesi','کارنامه‌ی کامل پیشرفتت','Un informe completo de tu progreso'),
     CL('A certificate for each level','Her seviye için bir sertifika','یک گواهی برای هر سطح','Un certificado por cada nivel')]);
   if(plan === 'plus') return plus;
   // the Student Club = the club screen's own name in the app (view 'student-club')
-  return [CL('2 private coaching sessions a month','Ayda 2 özel koçluk seansı','ماهی ۲ جلسه‌ی کوچینگ خصوصی','2 sesiones de coaching privadas al mes')]
+  return [CL('2 private coaching sessions a month','Ayda 2 özel koçluk seansı','ماهی ۲ جلسه‌ی کوچینگ خصوصی','2 sesiones de coaching privadas al mes'), personalized]
     .concat(mbClubsOn() ? [CL('Seats in Student Club sessions','Öğrenci Kulübü oturumlarında yer','جا در جلسه‌های باشگاه دانش‌آموزان','Plazas en las sesiones del Club de estudiantes')] : [])
     .concat([CL('Private homework and checking','Sana özel ödevler ve ödev kontrolü','تکلیف خصوصی و بررسی آن','Deberes personalizados y su corrección'),
     CL('Direct contact with a tutor','Bir eğitmenle doğrudan iletişim','ارتباط مستقیم با یک معلم','Contacto directo con un tutor')]);
