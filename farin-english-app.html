@@ -13582,6 +13582,8 @@ const FE_RADIO_EPISODES = [
   {"slug":"alarm-clocks","videoId":"jsD4-VUww0c","minutes":10,"levels":["B1"],"topics":["history","business"],"goals":["career","everyday"],"replay":[219,407],"title":["The People Who Were Alarm Clocks","Çalar Saat Görevi Gören İnsanlar","آدم‌هایی که کار ساعت زنگ‌دار رو می‌کردن","Las personas que hacían de despertador"],"words":[["oversleep","sleep longer than you meant to","uyuyakalmak","خواب موندن","quedarse dormido","Set your alarm so you don’t ___."],["shift","a period of work","vardiya","شیفت کاری","turno","My morning ___ starts at six."],["reliable","you can trust it to do its job","güvenilir","قابل‌اعتماد","fiable","This clock is ___. It works every day."],["backup","a second plan if the first fails","yedek plan","نقشهٔ جایگزین","plan alternativo","If my alarm fails, my ___ is a call from my sister."],["pea","a small, round green seed you can eat","bezelye tanesi","دونهٔ نخودفرنگی","guisante","She shot a dried ___ at the window."]]},
   {"slug":"recorded-voice","videoId":"teCRosARiro","minutes":8,"levels":["A2","B1"],"topics":["science","technology"],"goals":["everyday"],"replay":[],"watchOnly":true,"title":["Why Your Voice Sounds Different on a Recording","Sesin Kayıtta Neden Farklı Duyulur?","چرا صدات توی ضبط متفاوت به نظر می‌رسه؟","¿Por qué tu voz suena diferente en una grabación?"],"words":[["recording","sound that has been saved","kayıt","ضبط صدا","grabación","I listened to a ___ of my voice."],["vibration","a small, fast movement back and forth","titreşim","لرزش","vibración","I felt a ___ when my phone buzzed."],["familiar","easy to recognize because you know it","tanıdık","آشنا","familiar","That song sounds ___. I think I know it."],["bone","a hard part inside your body","kemik","استخوان","hueso","The jaw is a ___ in your head."],["different","not the same","farklı","متفاوت","diferente","My recorded voice sounds ___ from the voice I hear when I speak."]]},
   {"slug":"faces","videoId":"AQ_z5Ox_thU","minutes":7,"levels":["A2","B1"],"topics":["science","art"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Do We See Faces in Ordinary Things?","Sıradan Şeylerde Neden Yüz Görürüz?","چرا توی چیزهای معمولی چهره می‌بینیم؟","¿Por qué vemos caras en objetos cotidianos?"],"words":[["face","the front of your head","yüz","چهره","cara","My nose is in the middle of my ___."],["ordinary","normal or everyday","sıradan","معمولی","cotidiano","It is an ___ mug I use every morning."],["arrangement","the way things are placed","düzen","چیدمان","disposición","Move the cups to change their ___."],["feature","a part or detail you notice","özellik","ویژگی","rasgo","One ___ of this mask is a very long nose."],["pareidolia","seeing a familiar pattern in something by chance","pareidoli","پاریدولیا","pareidolia","I see a face in the clouds. That is ___."]]},
+  {"slug":"quiet-after-snow","videoId":"9pZshNP4Ha8","minutes":4,"levels":["A1","A2"],"topics":["nature","science"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Is It So Quiet After It Snows?","Kar Yağdıktan Sonra Neden Her Yer Bu Kadar Sessiz Olur?","چرا بعد از بارش برف همه‌جا این‌قدر ساکت می‌شه؟","¿Por qué hay tanto silencio después de nevar?"],"words":[["fresh","new or just fallen","taze","تازه","recién caído","The garden is covered in ___ snow."],["ground","the surface outside that you walk on","yer","زمین","suelo","The snow covered the ___."],["soft","easy to press or very gentle","yumuşak","نرم","suave","The snow felt ___ under my boots."],["melt","change from ice or snow into water","erimek","آب شدن","derretirse","The snow will ___ in the sun."],["quiet","with very little sound","sessiz","ساکت","silencioso","The street was very ___."]]},
+  {"slug":"potato-journey","videoId":"wndvsakZpOE","minutes":4,"levels":["A1","A2"],"topics":["food","history"],"goals":[],"replay":[],"watchOnly":true,"title":["How Did the Potato Travel the World?","Patates Dünyaya Nasıl Yayıldı?","سیب‌زمینی چطور به سراسر دنیا رسید؟","¿Cómo viajó la patata por el mundo?"],"words":[["grow","make a plant get bigger","yetiştirmek","پرورش دادن","cultivar","Farmers ___ potatoes."],["mountain","a very high place in the land","dağ","کوه","montaña","They live near a high ___."],["ship","a large boat","gemi","کشتی","barco","The potatoes travelled by ___."],["boil","cook in very hot water","haşlamak","آب‌پز کردن","hervir","You can ___ potatoes in water."],["bake","cook in an oven","fırında pişirmek","در فر پختن","hornear","You can also ___ potatoes in the oven."]]},
 ];
 /* END FEschool Radio catalog */
 const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, ...ep.replay.map((_, i) => i + 1)].map(pass => ({
@@ -13608,11 +13610,15 @@ let radioYouTubeApi = null;
 
 function radioWatchKey(m){ return stageKeyOf(state.profile) + ':' + m.id; }
 function radioSavedSeconds(m){
-  if(isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
+  const done = m.watchOnly
+    ? Array.isArray(state.progress.mediaWatched) && state.progress.mediaWatched.includes(m.id)
+    : isRoadmapNodeDone({type:'media', refId:m.id});
+  if(done) return RADIO_WATCH_SECONDS;
   const seconds = state.progress.radioWatchTime?.[radioWatchKey(m)];
   return Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, RADIO_WATCH_SECONDS - 1)) : 0;
 }
-function radioWatchLabel(done){
+function radioWatchLabel(done, watchOnly){
+  if(done && watchOnly) return L('Watched','İzlendi','تماشا شد','Visto');
   return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
     : L('Ready to watch','İzlemeye hazır','آمادهٔ تماشا','Listo para ver');
 }
@@ -13631,7 +13637,7 @@ function renderRadioTv(m){
       <a class="btn btn-ghost radio-tv-watch" style="margin-top:8px" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-youtube" data-id="${esc(m.id)}">${L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube')}</a>
       <div class="radio-tv-status">
 
-        <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS)}</p>
+        <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS, m.watchOnly)}</p>
       </div>
     </div>
   </div>`;
@@ -13709,7 +13715,7 @@ function radioWatchUnavailable(run, timerOnly){
   run.link.hidden = false;
   if(!timerOnly) radioWatchRoutePriority(run.link, true);
   run.link.textContent = L('Retry player','Oynatıcıyı yeniden dene','پخش‌کننده رو دوباره امتحان کن','Reintentar el reproductor');
-  run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
+  run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true, run.media.watchOnly)
     : timerOnly
       ? L('Tap Play on the video, or watch on YouTube.','Videonun oynatma düğmesine dokun veya YouTube’da izle.','دکمهٔ پخش روی ویدیو رو بزن یا توی یوتیوب تماشا کن.','Pulsa reproducir en el vídeo o míralo en YouTube.')
       : L('YouTube couldn’t play the video here. Try opening it on YouTube. Any sign-in prompt inside the player is from YouTube.','YouTube videoyu burada oynatamadı. Videoyu YouTube’da açmayı dene. Oynatıcı oturum açmanı isterse bu istek YouTube’dan gelir.','ویدیو اینجا پخش نشد. می‌تونی همون ویدیو رو توی یوتیوب باز کنی. درخواست ورود داخل پخش‌کننده از طرف یوتیوبه.','YouTube no pudo reproducir el vídeo aquí. Prueba a abrirlo en YouTube. Si el reproductor te pide iniciar sesión, es YouTube quien lo pide.');
@@ -13728,7 +13734,7 @@ function openRadioOnYouTube(link, event){
   if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[radioWatchKey(m)];
   markMediaWatched(m);
   const status = document.getElementById('radio-tv-status');
-  if(status) status.textContent = radioWatchLabel(true);
+  if(status) status.textContent = radioWatchLabel(true, m.watchOnly);
 }
 function sampleRadioWatch(run){
   if(radioWatchSession !== run || run.playerIssue || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
@@ -13759,7 +13765,7 @@ function sampleRadioWatch(run){
     clearInterval(run.timer);
     if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[run.key];
     markMediaWatched(run.media);
-    run.status.textContent = radioWatchLabel(true);
+    run.status.textContent = radioWatchLabel(true, run.media.watchOnly);
   } else if(run.seconds >= run.saved + 10) saveRadioWatch(run);
 }
 function watchRadioInTv(link, event){
@@ -13774,7 +13780,7 @@ function watchRadioInTv(link, event){
   radioWatchRoutePriority(link, false);
   link.textContent = L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí');
   const status = document.getElementById('radio-tv-status');
-  if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS);
+  if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS, m.watchOnly);
   const frame = document.createElement('iframe');
   const url = new URL('https://www.youtube.com/embed/' + m.videoId);
   url.search = new URLSearchParams({enablejsapi:'1', playsinline:'1', rel:'0'});
@@ -13808,7 +13814,7 @@ function watchRadioInTv(link, event){
         run.playerReady = true;
         run.playerIssue = null;
         run.link.hidden = true;
-        run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS);
+        run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS, run.media.watchOnly);
         if(run.seconds < RADIO_WATCH_SECONDS) run.timer = setInterval(()=>sampleRadioWatch(run),1000);
       },
       onStateChange(event){
@@ -13882,6 +13888,11 @@ function renderMediaSession(id){
 // celebration waits for the Home screen (maybeCelebrate) so it never covers the video.
 function markMediaWatched(m){
   const p = state.progress;
+  if(m.watchOnly){
+    const watched = Array.isArray(p.mediaWatched) ? p.mediaWatched : (p.mediaWatched = []);
+    if(!watched.includes(m.id)){ watched.push(m.id); save(); }
+    return;
+  }
   const id = roadmapNodeId({type:'media', refId:m.id});
   const rc = p.roadmapChecked || (p.roadmapChecked = {});
   const mw = Array.isArray(p.mediaWatched) ? p.mediaWatched : (p.mediaWatched = []);
