@@ -20404,7 +20404,7 @@ function townOffer(){
  const labels=CL('Days Hours Min Sec','Gün Saat Dk Sn','روز ساعت دقیقه ثانیه','Días Horas Min Seg').split(' ');
  ftExpiry=setTimeout(townTick,80);
  return '<aside class="ft-gift"><img alt="" width="68" height="85" src="art/fe/fe-p-cheer.webp"><div><strong>'+
- CL('Games are free for 5 days!','Oyunlar 5 gün ücretsiz!','بازی‌ها ۵ روز رایگانن!','¡Juegos gratis durante 5 días!')+'</strong>'+
+ CL('Try FEtown for free!','FEtown’u ücretsiz dene!','FEtown رو رایگان امتحان کن!','¡Prueba FEtown gratis!')+'</strong>'+
  '<div role="timer" aria-live="off" aria-label="'+CL('Free play ends in','Kalan süre','زمان باقی‌مانده','Tiempo restante')+'" class="ft-clock">'+
  townDigits().map((v,i)=>'<span><b>'+v+'</b> '+labels[i]+'</span>').join('')+'</div></div></aside>';
 }
@@ -20415,7 +20415,7 @@ function harbourGames(paid){
  const about=CL('Move into a neighbourhood, open your own shop and make friends in English.','Bir mahalle seç, dükkânını aç ve İngilizce konuşarak arkadaş edin.','محله‌ات رو انتخاب کن، مغازه‌ات رو باز کن و با انگلیسی حرف زدن دوست پیدا کن.','Elige tu barrio, abre tu tienda y haz amigos en inglés.');
  const hint=canPlay?CL('Your town is saved on this device.','Kasaban bu cihazda kaydedilir.','شهرت روی همین دستگاه ذخیره می‌شه.','Tu ciudad se guarda en este dispositivo.'):CL('Included with Plus and Guided.','Plus ve Guided üyeliklerine dahil.','با اشتراک پلاس یا گایدِد بازی کن.','Incluido con Plus y Guided.');
  const cta=canPlay?CL('Play FEtown','FEtown oyna','شروع بازی','Jugar a FEtown'):CL('See plans','Paketleri gör','پلن‌ها رو ببین','Ver planes');
- return '<section class="ft-games" aria-label="'+label+'">'+offer+'<article><img src="games/fetown/preview-v1.webp" width="600" height="290" decoding="async" alt=""><div><h3 class="display"><bdi>FEtown</bdi><span dir="ltr">'+ICONS.star+' Plus</span></h3><p>'+about+'</p><small>'+hint+'</small>'+
+ return '<section class="ft-games" aria-label="'+label+'">'+offer+'<article><img src="games/fetown/preview-v1.webp" width="600" height="290" decoding="async" alt=""><div><h3 class="display"><bdi>FEtown</bdi><span dir="ltr">'+ICONS.star+' Plus &amp; Guided</span></h3><p>'+about+'</p><small>'+hint+'</small>'+
  (canPlay||!mbBazaar()?'<button type="button" class="primary" data-action="'+(canPlay?'ft-play':'mb-open')+'">'+cta+'</button>':'')+
  '<small role="status" id="ft-status"></small></div></article></section>';
 }
