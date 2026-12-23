@@ -10737,6 +10737,37 @@ function generateRecoveryCode(){
   for(let i=0;i<10;i++) s += chars[Math.floor(Math.random()*chars.length)];
   return s.slice(0,5) + '-' + s.slice(5);
 }
+// FEtown usage: only two reported UTC day numbers; never send the town itself.
+function ftUsageBounds(r, now = Date.now()){
+  const min = Math.floor(Date.UTC(2026, 11, 23) / 86400000), today = Math.floor(now / 86400000);
+  if(!Array.isArray(r) || r.length !== 2) return null;
+  const [first, last] = r;
+  return Number.isInteger(first) && Number.isInteger(last) && first >= min && first <= last && last <= today ? [first, last] : null;
+}
+function ftUsageMerge(a, b, now = Date.now()){
+  const x = ftUsageBounds(a, now), y = ftUsageBounds(b, now);
+  return x && y ? [Math.min(x[0], y[0]), Math.max(x[1], y[1])] : x || y;
+}
+function ftUsageRecord(pr, now = Date.now()){
+  const day = Math.floor(now / 86400000), next = ftUsageMerge(pr.fetownDays, [day, day], now);
+  if(!next || (Array.isArray(pr.fetownDays) && pr.fetownDays.length === 2 && next[0] === pr.fetownDays[0] && next[1] === pr.fetownDays[1])) return false;
+  pr.fetownDays = next;
+  return true;
+}
+function ftUsageKeep(pr, prior){
+  const merged = ftUsageMerge(pr.fetownDays, prior);
+  if(merged) pr.fetownDays = merged;
+}
+function adminFetownCounts(users, now = Date.now()){
+  const byId = new Map(), today = Math.floor(now / 86400000);
+  for(const u of users || []){
+    if(!u || !u.id || u.hidden || u.app !== 'en') continue;
+    const days = ftUsageMerge(byId.get(u.id), u.progress && u.progress.fetownDays, now);
+    if(days) byId.set(u.id, days);
+  }
+  const dates = [...byId.values()];
+  return {played:dates.length, returned:dates.filter(d=>d[1] > d[0]).length, recent:dates.filter(d=>d[1] >= today - 6).length};
+}
 // The regular local save holds the work. Keep only synchronization metadata beside it.
 // No passwords, progress payloads or duplicate copies of lessons in the retry queue.
 const backupKey = STORAGE_KEY + '.sync.v1';
@@ -10883,6 +10914,8 @@ async function reviewBackup(){
     const details = CL('This device','Bu cihaz','این دستگاه','Este dispositivo') + ': ' + (Number(state.progress.xp)||0) + ' XP\n' +
       CL('Cloud','Bulut','فضای ابری','Nube') + ': ' + (Number((remote.progress||{}).xp)||0) + ' XP · ' + new Date(doc.updateTime).toLocaleString();
     if(!same && !confirm(details + '\n\n' + CL('Replace the cloud copy with this device’s progress? This cannot be undone. Cancel keeps both copies.', 'Buluttaki kaydı bu cihazdaki ilerlemenle değiştirmek istiyor musun? Bu işlem geri alınamaz. İptal edersen iki kayıt da korunur.', 'می‌خوای پیشرفت این دستگاه جای نسخهٔ ابری رو بگیره؟ این کار برگشت‌پذیر نیست. اگه لغو کنی، هر دو نسخه می‌مونن.', '¿Reemplazar la copia en la nube con el progreso de este dispositivo? No se puede deshacer. Si cancelas, conservarás ambas copias.'))) return;
+    ftUsageKeep(state.progress, remote.progress && remote.progress.fetownDays);
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
     m.version = doc.updateTime; m.create = false; m.conflict = false; m.next = 0; rememberBackup();
     resumeBackup();
   }catch(e){ alert(backupUnavailable()); }
@@ -11385,9 +11418,11 @@ function restoreFromCode(code){
     // never restore one into the English app.
     if(data.app && data.app !== LOGIN_APP) return false;
     const learnedToday = stkSnapshot();
+    const townDays = state.profile.recoveryCode === (data.profile.recoveryCode || code) ? state.progress && state.progress.fetownDays : null;
     startBackupAccount(data.profile.recoveryCode || code, doc.updateTime);
     state.profile = Object.assign({}, freshState().profile, data.profile);
     state.progress = Object.assign({}, freshState().progress, data.progress);
+    if(townDays) ftUsageKeep(state.progress, townDays);
     state.roadmap = data.roadmap || null;
     migrateProgressV3(state.progress);
     p5RestoreLang();
@@ -18941,7 +18976,7 @@ function renderPrivacyPolicy(){
   const MAIL = `<a href="mailto:farinrasuli@gmail.com" dir="ltr" style="color:inherit;">farinrasuli@gmail.com</a>`;
   const ielts = LOGIN_APP === 'en';
   return `<div class="fade-in">
-    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: December 5, 2026','Son güncelleme: 5 Aralık 2026','آخرین به‌روزرسانی: ۵ دسامبر ۲۰۲۶','Última actualización: 5 de diciembre de 2026'))}
+    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: December 23, 2026','Son güncelleme: 23 Aralık 2026','آخرین به‌روزرسانی: ۲۳ دسامبر ۲۰۲۶','Última actualización: 23 de diciembre de 2026'))}
     <div class="screen" style="padding-top:0;">
       <div class="card-flat" style="line-height:1.7; font-size:14px;">
         ${P(L("A short summary of what Farin English and Farin Spanish keep about you, and why. The full policy is on our website.",
@@ -18978,6 +19013,10 @@ function renderPrivacyPolicy(){
             "Temel kullanım verileri: ne zaman katıldığın, uygulamayı en son ne zaman açtığın, kaç gün ve kaç kez açtığın, cihaz türün (örneğin Android ya da Windows, yüklü uygulama ya da tarayıcı) ve uygulama dili.",
             "داده‌های پایه‌ای استفاده: کِی عضو شدی، آخرین بار کِی اپ را باز کردی، در چند روز و چند بار بازش کرده‌ای، نوع دستگاهت (مثلاً اندروید یا ویندوز، اپ نصب‌شده یا مرورگر) و زبان اپ.",
             "Datos básicos de uso: cuándo te uniste, cuándo abriste la app por última vez, cuántos días y cuántas veces la has abierto, tu tipo de dispositivo (por ejemplo Android o Windows, app instalada o navegador) y el idioma de la app."),
+          CL("FEtown (English app): when you first save a started town and on later days when a changed town is saved, the first and most recent saved play dates (UTC) are included in your regular account backup. We use these only to count reported player accounts and whether they return on a later day in FEschool Admin. The town contents are kept on your device, not sent to our database or Google Analytics.",
+            "FEtown (İngilizce uygulaması): başladığın kasabayı ilk kaydettiğinde ve değişen kasabanı sonraki günlerde kaydettiğinde, ilk ve son kayıtlı oyun tarihin (UTC) normal hesap yedeğine eklenir. Bu verileri yalnızca FEschool yönetim sayfasında bildirilen oyuncu hesaplarının sayısını ve daha sonraki bir günde geri dönüp dönmediklerini görmek için kullanırız. Kasabanın içeriği cihazında kalır; veritabanımıza veya Google Analytics'e gönderilmez.",
+            "FEtown (اپ انگلیسی): وقتی شهر شروع‌شده‌ات را برای اولین بار ذخیره می‌کنی و در روزهای بعد که شهر تغییرکرده را ذخیره می‌کنی، اولین و آخرین تاریخ بازی ذخیره‌شده (UTC) در پشتیبان معمول حسابت قرار می‌گیرند. از این داده‌ها فقط برای شمارش حساب‌های بازی‌کنندهٔ گزارش‌شده و حساب‌هایی که در روزی دیگر برگشته‌اند در صفحهٔ مدیریت FEschool استفاده می‌کنیم. محتوای شهرت روی دستگاهت می‌ماند و به پایگاه دادهٔ ما یا Google Analytics فرستاده نمی‌شود.",
+            "FEtown (app de inglés): cuando guardas por primera vez una ciudad iniciada, y cuando guardas una ciudad modificada en días posteriores, las fechas de la primera y última partida guardada (UTC) se incluyen en la copia habitual de tu cuenta. Solo usamos estos datos para contar las cuentas de jugadores registradas y saber si vuelven otro día en la administración de FEschool. El contenido de tu ciudad se queda en tu dispositivo; no se envía a nuestra base de datos ni a Google Analytics."),
           L("Your first weeks: for accounts made from 5 December 2026, the days you finished a lesson or card on and which of your first 60 days you opened the app on (both counted from the day you joined), when you finished your first one, and whether you first opened the app inside Instagram, Facebook or Telegram. For every account, your last answer to the notifications question (allowed, blocked, not now, or an iPhone browser that can't show notifications). It is saved with your backup, and we use it only to see whether new learners come back, so we can make the first days better.",
             "İlk haftaların: 5 Aralık 2026'dan itibaren açılan hesaplarda, bir ders ya da kart bitirdiğin günler ve ilk 60 gününün hangilerinde uygulamayı açtığın (ikisi de katıldığın günden itibaren sayılır), ilkini ne zaman bitirdiğin ve uygulamayı ilk kez Instagram, Facebook ya da Telegram'ın içinde açıp açmadığın. Her hesapta, bildirim sorusuna verdiğin son cevap (izin verdin, engelledin, şimdi değil ya da bildirim gösteremeyen bir iPhone tarayıcısı). Yedeğinle birlikte saklanır; bunu yalnızca yeni öğrencilerin geri gelip gelmediğini görmek ve ilk günleri daha iyi yapmak için kullanırız.",
             "هفته‌های اولت: برای حساب‌هایی که از ۵ دسامبر ۲۰۲۶ ساخته می‌شوند، روزهایی که یک درس یا کارت را تمام کردی و اینکه در کدام روزهای ۶۰ روز اولت اپ را باز کردی (هر دو از روزی که عضو شدی شمرده می‌شوند)، اولینش را کِی تمام کردی، و اینکه بار اول اپ را داخل اینستاگرام، فیسبوک یا تلگرام باز کردی یا نه. برای همه‌ی حساب‌ها، آخرین جوابت به سؤال اعلان‌ها (اجازه دادی، اجازه ندادی، «الان نه» را زدی، یا مرورگر آیفونی بود که اعلان نشان نمی‌دهد). این‌ها همراه پشتیبان حسابت ذخیره می‌شوند و فقط برای این به کارشان می‌بریم که ببینیم زبان‌آموزهای تازه برمی‌گردند یا نه، تا روزهای اول را بهتر کنیم.",
@@ -20415,7 +20454,7 @@ function harbourGames(paid){
  const about=CL('Move into a neighbourhood, open your own shop and make friends in English.','Bir mahalle seç, dükkânını aç ve İngilizce konuşarak arkadaş edin.','محله‌ات رو انتخاب کن، مغازه‌ات رو باز کن و با انگلیسی حرف زدن دوست پیدا کن.','Elige tu barrio, abre tu tienda y haz amigos en inglés.');
  const hint=canPlay?CL('Your town is saved on this device.','Kasaban bu cihazda kaydedilir.','شهرت روی همین دستگاه ذخیره می‌شه.','Tu ciudad se guarda en este dispositivo.'):CL('Included with Plus and Guided.','Plus ve Guided üyeliklerine dahil.','با اشتراک پلاس یا گایدِد بازی کن.','Incluido con Plus y Guided.');
  const cta=canPlay?CL('Play FEtown','FEtown oyna','شروع بازی','Jugar a FEtown'):CL('See plans','Paketleri gör','پلن‌ها رو ببین','Ver planes');
- return '<section class="ft-games" aria-label="'+label+'">'+offer+'<article><img src="games/fetown/preview-v1.webp" width="600" height="290" decoding="async" alt=""><div><h3 class="display"><bdi>FEtown</bdi><span dir="ltr">'+ICONS.star+' Plus &amp; Guided</span></h3><p>'+about+'</p><small>'+hint+'</small>'+
+ return '<section class="ft-games" aria-label="'+label+'">'+offer+'<article><img src="games/fetown/preview-v1.webp" width="600" height="290" decoding="async" alt=""><div><h3 class="display"><bdi>FEtown</bdi><span dir="ltr">'+ICONS.star+' Plus &amp; Guided</span></h3><p>'+about+'</p><small>'+hint+'</small><small>'+esc(CL('Your first and most recent saved play days (UTC) go into your usual account backup so FEschool can count game usage. Your town stays on this device.','FEschool oyun kullanımını sayabilsin diye ilk ve son kayıtlı oyun günün (UTC) normal hesap yedeğine eklenir. Kasaban bu cihazda kalır.','اولین و آخرین روز بازی که ذخیره شده‌اند (UTC) در پشتیبان معمول حسابت قرار می‌گیرند تا FEschool میزان استفاده از بازی را بشمارد. شهرت روی همین دستگاه می‌ماند.','Los días de tu primera y última partida guardada (UTC) se incluyen en la copia habitual de tu cuenta para que FEschool cuente el uso del juego. Tu ciudad se queda en este dispositivo.'))+'</small>'+
  (canPlay||!mbBazaar()?'<button type="button" class="primary" data-action="'+(canPlay?'ft-play':'mb-open')+'">'+cta+'</button>':'')+
  '<small role="status" id="ft-status"></small></div></article></section>';
 }
@@ -20429,10 +20468,10 @@ async function playTown(){
  ftOpening=true;button.disabled=true;
  msg.textContent=CL('Opening town…','Kasaba açılıyor…','داریم شهر رو باز می‌کنیم…','Abriendo la ciudad…');
  try{
-  const town=await import('./games/fetown/play-v1.js');
+  const town=await import('./games/fetown/play-v2.js');
   if(!button.isConnected||!allowed())return;
   stopAllSpeech();
-  await town.open({who,allowed,streak:()=>state.progress?.streak||0,button,lang:LANG,refresh:()=>{if(button.isConnected&&!allowed())render()}});
+  await town.open({who,allowed,streak:()=>state.progress?.streak||0,button,lang:LANG,onPlayed:()=>{if(allowed() && ftUsageRecord(state.progress)) save()},refresh:()=>{if(button.isConnected&&!allowed())render()}});
  }catch(e){
   msg.textContent=CL('Couldn’t open the game. Check your connection and try again.','Oyun açılamadı. Bağlantını kontrol edip tekrar dene.','بازی باز نشد. اینترنتت رو بررسی کن و دوباره امتحان کن.','No se pudo abrir el juego. Comprueba tu conexión y vuelve a intentarlo.');
   return;
@@ -50989,6 +51028,13 @@ function adminFwPage(all){
     + split('By in-app browser', 'First opened', p=>adminFwOf(p).ib, k=>ADMIN_FW_IB[k] || k);
 }
 // ---------- the page: boxes, or one box's page ----------
+function adminFetownBox(){
+  const n = adminFetownCounts(adminUsers);
+  return ['fetown', 'FEtown', 'Reported FEtown player accounts', String(n.played), n.returned + ' played on another UTC day', 'repeat', '#7C5CFC', 0,
+    ()=>adminInsCard('FEtown', 'Reported FEtown player accounts',
+      '<p><b>'+n.played+'</b> accounts with a recorded saved game</p><p><b>'+n.returned+'</b> returned and saved on a different UTC day</p><p><b>'+n.recent+'</b> last saved within the last 7 UTC days</p>',
+      'English app only; excludes hidden accounts. One count per recovery account, not per person. All time since reporting began on 23 December 2026 (Seen in filter does not apply). Counts only successful synced backups from the new version and may miss older/offline or overwritten records. Earlier plays cannot be recovered; 0 means no reports, not no players.')];
+}
 function renderAdminInsightsTab(){
   if(adminUsersLoading && !adminPeople) return `<p class="ap-empty">Loading learners…</p>`;
   if(adminUsersError && !adminPeople) return `<p class="ap-empty">Could not load the learners: ${esc(adminUsersError)}</p>`;
@@ -51046,6 +51092,7 @@ function renderAdminInsightsTab(){
     adminSrcBox(all),   // Where learners come from (2026-12-01)
     adminFwBox(all),    // P7 · First weeks (2026-12-05)
     adminStkBox(all),
+    ...(app !== 'es' ? [adminFetownBox()] : []),
     ['levels', 'Levels', 'Learners by level', best(levelRows).n ? best(levelRows).label : '—', best(levelRows).n ? best(levelRows).n + ' of ' + seen.length + ' are here, the most' : 'no levels yet', 'mountain', '#5FC9B8', 0,
       ()=>{ const noLevel = seen.filter(p=>!adminInsLevel(p)).length; return adminInsCard('Levels', 'Learners by level', adminInsBars(levelRows, {total:seen.length}) + (noLevel ? `<p class="ins-note">${noLevel} without a level (placement test not finished).</p>` : ''), esc(seen.length + ' learners ' + seenWord + '.')); }],
     // Learning-path plan R2 (2026-11-23): how well the self-reported level fits. Each learner's latest calibration record (after the first
